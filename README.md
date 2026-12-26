@@ -78,9 +78,9 @@ flowchart LR
 
 1. Services **send** logs/metrics (HTTP).  
 2. **Collector** validates and forwards to **Kafka**; data lands in **ClickHouse**.  
-3. **Alert engine** evaluates rules and raises alerts.  
+3. **Alert engine** evaluates rules, dedupes by fingerprint, and emits alert transitions.  
 4. **Incident API** turns alerts into tracked incidents (OAuth2, teams, audit).  
-5. **Investigation agent** uses bounded tools (search logs, query metrics, list deploys) and attaches results to the incident.
+5. **Investigation agent** uses bounded tools served over MCP (search logs, query metrics, list deploys, get incident context) and attaches results to the incident.
 
 Technical building blocks (Kafka, ClickHouse, OAuth2, etc.) are choices for implementation—the **behaviors** below are what matter.
 
@@ -218,9 +218,9 @@ Build in layers—ship value early, harden later.
 
 | Priority | Build this |
 |----------|------------|
-| **P0 – Essential** | Ingestion → Kafka → ClickHouse, threshold alerts, incident creation & basic lifecycle, AI investigation with evidence-backed summary |
-| **P1 – Important** | OAuth2/RBAC, alert rule APIs, retries, DLQ, audit history, evaluation suite |
-| **P2 – Advanced** | 50k/s tuning, horizontal scaling, richer failure recovery, MCP, dashboards |
+| **P0 – Essential** | Ingestion → Kafka → ClickHouse, threshold alerts, incident creation & basic lifecycle, AI investigation with evidence-backed summary, OAuth2/RBAC on the incident API, MCP tool layer for the agent, 50k events/s benchmark |
+| **P1 – Important** | Alert rule APIs, retries, DLQ, audit history, evaluation suite (20 incidents), Kubernetes deployment with CI/CD and tracing |
+| **P2 – Advanced** | Tuning beyond 50k/s, horizontal scaling, richer failure recovery, MCP server for external clients, dashboards |
 | **P3 – Stretch** | Auto-remediation, anomaly detection, multi-tenant isolation |
 
 ---
@@ -232,9 +232,9 @@ Four deployable components and how they map to the requirements:
 | Component | Role | Key NFRs |
 |-----------|------|----------|
 | **`opspilot-collector`** | Receive, validate, batch, publish telemetry | Throughput, concurrency, backpressure, reliability |
-| **`opspilot-alert-engine`** | Consume telemetry, evaluate rules, emit alerts | Low latency, idempotency, scale, fault tolerance |
+| **`opspilot-alert-engine`** | Consume telemetry, evaluate rules, dedupe by fingerprint, emit alerts (incidents are opened by the incident API) | Low latency, idempotency, scale, fault tolerance |
 | **`opspilot-incident-api`** | Incidents, users, teams, schedules, audit | Security, consistency, availability |
-| **`opspilot-investigation-agent`** | Investigate using logs, metrics, deploys | Evidence quality, bounded execution, evaluation |
+| **`opspilot-investigation-agent`** | Investigate using logs, metrics, deploys; tools served over MCP | Evidence quality, bounded execution, evaluation |
 
 Each service has its own `README.md` in its directory.
 

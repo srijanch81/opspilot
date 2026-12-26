@@ -358,7 +358,7 @@ Returns `202` with `run_id`. The agent writes the final result back to the incid
 
 ### 4.2 Tools (bounded, read-only)
 
-The agent calls these tools only. It has no direct database access (NFR-08, requirement 7).
+The agent calls these tools only. It has no direct database access (NFR-08, requirement 7). The tools are served by an MCP server hosted in the agent (D10): clients discover them with `tools/list` and call them with `tools/call`. The input names in the table below are the tool's JSON Schema properties.
 
 | Tool | Input | Backend | Limits |
 |------|-------|---------|--------|

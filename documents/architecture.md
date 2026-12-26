@@ -31,9 +31,9 @@ flowchart LR
 | Component | Responsibility | Stack | Port | State |
 |-----------|----------------|-------|------|-------|
 | `opspilot-collector` | Receive, validate, publish telemetry; write DLQ | Go | 8080 | stateless |
-| `opspilot-alert-engine` | Consume telemetry, evaluate rules, emit alert transitions | Go | 8081 | window state in memory, rebuilt from Kafka on restart |
+| `opspilot-alert-engine` | Consume telemetry, evaluate rules, dedupe by fingerprint, emit alert transitions (never opens incidents) | Go | 8081 | window state in memory, rebuilt from Kafka on restart |
 | `opspilot-incident-api` | Incidents, alert rules, teams, on-call, audit, OAuth2, investigations API | Spring Boot | 8082 | PostgreSQL |
-| `opspilot-investigation-agent` | Run bounded investigations, store evidence-backed results | Python | 8083 | stateless; run state in incident API |
+| `opspilot-investigation-agent` | Run bounded investigations; serve investigation tools as an MCP server; store evidence-backed results | Python | 8083 | stateless; run state in incident API |
 | Kafka | Durable queue between stages | Apache Kafka (KRaft) | 9092 | topics per [event-schema §4](event-schema.md#4-kafka-messages) |
 | ClickHouse | Logs and metrics storage and query | ClickHouse | 8123 | `logs`, `metrics` tables |
 | PostgreSQL | Incidents, rules, teams, users, audit | PostgreSQL 16 | 5432 | schema per service |
@@ -62,7 +62,7 @@ flowchart LR
 ### 3.3 Incidents (requirements 5, 6)
 
 1. Incident API consumes `opspilot.alerts.v1`.
-2. A firing alert with a fingerprint that has no open incident opens one. Matching fingerprints attach to the existing incident.
+2. A firing alert with a fingerprint that has no open incident opens one. Matching fingerprints attach to the existing incident. Only the incident API creates incidents; the alert engine never does (D9).
 3. Consumption is idempotent on `alert_id`; replays do not create duplicate incidents (NFR-07).
 4. Lifecycle: `OPEN → ACKNOWLEDGED → RESOLVED`, every action written to the audit timeline.
 
@@ -70,7 +70,7 @@ flowchart LR
 
 1. Engineer or auto-trigger calls `POST /v1/incidents/{id}/investigations`.
 2. Incident API creates the investigation (`running`) and calls the agent.
-3. Agent loads incident context, then calls only the bounded tools (search logs, query metrics, list deploys). Budgets: 20 calls, 120 s.
+3. Agent loads incident context, then calls only the bounded tools (search logs, query metrics, list deploys, get incident context). The tools are served by an MCP server hosted in the agent (D10). Budgets: 20 calls, 120 s.
 4. Agent builds observations and root-cause hypotheses. Each hypothesis must cite refs from tool results (NFR-12). If evidence is missing, it reports `insufficient_evidence` (NFR-13).
 5. Agent writes the result to the incident API; the incident API is the system of record. Humans review findings in the incident view (requirement 9).
 
@@ -107,7 +107,7 @@ Unique constraint on `alerts.alert_id` and on open-incident `fingerprint` to enf
 | Bad events | DLQ topic with error metadata, manual replay | NFR-04 |
 | Horizontal scale | Collector and alert engine scale by partition / replica count; consumer groups per service | NFR-03 |
 | Latency | Alert path target p95 ≤ 2 s from accept to alert engine | NFR-02 |
-| Throughput | Target 50k events/s on one node under defined benchmark; tuned in P2 | NFR-01 |
+| Throughput | Target 50k events/s on one node under defined benchmark; benchmarked in P0 (project milestone 1) | NFR-01 |
 | Observability | Prometheus metrics, JSON logs, health endpoints, OpenTelemetry traces on every service | NFR-09 |
 | Security | OAuth2 (humans), client-credential service tokens, RBAC, input validation at every edge | NFR-08 |
 
@@ -146,6 +146,12 @@ Infra (Kafka, ClickHouse, PostgreSQL, Keycloak) → collector → alert engine �
 
 ---
 
+### 7.3 Production target (Kubernetes)
+
+Compose is the local path. Production runs on Kubernetes: one Deployment per service, consumer groups scaled by replica count, CI/CD that builds and deploys each service image, and OpenTelemetry traces and Prometheus metrics feeding dashboards and alerts (NFR-09). Kubernetes manifests or Helm charts land in P1, after the P0 pipeline works. The deploy source for `list_deploys` may be the Kubernetes API (see §9).
+
+---
+
 ## 8. Decisions
 
 | # | Decision | Reason | Status |
@@ -158,6 +164,9 @@ Infra (Kafka, ClickHouse, PostgreSQL, Keycloak) → collector → alert engine �
 | D6 | Investigation agent in Python | Best LLM tooling ecosystem | accepted |
 | D7 | Investigation agent reads only through bounded tools | Prevents raw DB access and unsupported claims (NFR-08, NFR-12) | accepted |
 | D8 | Keycloak for local OIDC | Standard, runs in compose | proposed |
+| D9 | Alert engine dedupes and emits transitions; only the incident API opens incidents | Keeps incident creation in the system of record (D3, NFR-07); the engine only evaluates and dedupes | accepted |
+| D10 | Investigation tools served through an MCP server hosted by the agent | Project plan requirement; one tool contract for any MCP client; bounded tools stay the only data path (D7) | accepted |
+| D11 | Production on Kubernetes; Docker Compose for local development | Project plan platform goal (CI/CD, tracing, alerts); Compose stays for local runs (NFR-15) | accepted |
 
 ---
 
