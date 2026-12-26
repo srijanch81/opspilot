@@ -240,6 +240,43 @@ Each service has its own `README.md` in its directory.
 
 ---
 
+## APIs at a glance
+
+Full request and response for every endpoint: [`documents/api-contracts.md`](documents/api-contracts.md).
+
+| Service | Port | Method | Path | Purpose | Auth |
+|---------|------|--------|------|---------|------|
+| **collector** | 8080 | `POST` | `/v1/telemetry/batch` | Ingest a batch of log and metric events (max 1,000) | `telemetry:write` |
+| collector | 8080 | `POST` | `/v1/telemetry/event` | Ingest a single event | `telemetry:write` |
+| collector | 8080 | `GET` | `/health/live`, `/health/ready`, `/metrics` | Liveness, readiness, Prometheus metrics | Open / protected |
+| **alert-engine** | 8081 | `GET` | `/v1/alert-engine/status` | Rules loaded, active alerts, consumer lag | `telemetry:read` or `admin` |
+| alert-engine | 8081 | `GET` | `/health/live`, `/health/ready`, `/metrics` | Health and metrics | Open / protected |
+| **incident-api** | 8082 | `GET` | `/v1/incidents` | List incidents (filters, paging) | `viewer` |
+| incident-api | 8082 | `POST` | `/v1/incidents` | Create an incident manually | `responder` |
+| incident-api | 8082 | `GET` | `/v1/incidents/{id}` | Incident with alerts, timeline, investigations | `viewer` |
+| incident-api | 8082 | `POST` | `/v1/incidents/{id}/acknowledge` | Acknowledge an open incident | `responder` |
+| incident-api | 8082 | `POST` | `/v1/incidents/{id}/resolve` | Resolve with a required note | `responder` |
+| incident-api | 8082 | `POST` | `/v1/incidents/{id}/notes` | Add a note to the timeline | `responder` |
+| incident-api | 8082 | `GET` | `/v1/incidents/{id}/timeline` | Audit timeline | `viewer` |
+| incident-api | 8082 | `GET` | `/v1/alerts` | List alert events | `viewer` |
+| incident-api | 8082 | `POST` | `/v1/incidents/{id}/investigations` | Start an investigation (returns `202`) | `responder` |
+| incident-api | 8082 | `GET` | `/v1/investigations/{id}` | Investigation result: summary, observations, evidence-backed causes | `viewer` |
+| incident-api | 8082 | `GET` | `/v1/incidents/{id}/investigations` | List investigations for an incident | `viewer` |
+| incident-api | 8082 | `GET` | `/v1/alert-rules` | List alert rules | `viewer` |
+| incident-api | 8082 | `POST` | `/v1/alert-rules` | Create an alert rule | `rule-admin` |
+| incident-api | 8082 | `GET` / `PUT` / `PATCH` / `DELETE` | `/v1/alert-rules/{id}` | Read, replace, partially update, or delete a rule | `viewer` / `rule-admin` |
+| incident-api | 8082 | `GET` / `POST` | `/v1/teams` | List or create teams | `viewer` / `admin` |
+| incident-api | 8082 | `GET` / `PUT` | `/v1/teams/{id}/oncall` | Read or set on-call | `viewer` / `admin` |
+| **investigation-agent** | 8083 | `POST` | `/v1/runs` | Start a run for an investigation (returns `202`) | `internal` |
+| investigation-agent | 8083 | `GET` | `/v1/runs/{run_id}` | Run status | `internal` |
+| investigation-agent | 8083 | MCP | `tools/list`, `tools/call` | Bounded read-only tools: `search_logs`, `query_metrics`, `list_deploys`, `get_incident_context` | Internal |
+| incident-api | 8082 | `PUT` | `/internal/investigations/{id}/result` | Agent stores the final result | `internal` |
+| incident-api | 8082 | `POST` | `/internal/service-tokens` | Mint a service token | `admin` |
+
+Conventions: `/v1/...` base path, JSON bodies, RFC 7807 errors, cursor pagination, UUID IDs (except `INC-`, `INV-`, and rule slugs).
+
+---
+
 ## More docs
 
 | Document | Purpose |
