@@ -1,7 +1,20 @@
 package main
 
-func init() {
+import (
+	"flag"
+	"os"
 
+	"github.com/srijanch0810/opspilot/opspilot-collector/internal/config"
+)
+
+func init() {
+	var configPath string
+	flag.StringVar(&configPath, "config", "/etc/opspilot/collector.json", "-config=path_to_config.json")
+	flag.Parse()
+
+	if configErr := config.ConfigLoader(configPath); configErr != nil {
+		os.Exit(0)
+	}
 }
 
 func main() {
