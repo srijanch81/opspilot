@@ -205,3 +205,32 @@ POST /v1/telemetry/batch
 - `/metrics` scope: not defined yet.
 - Config key names: not defined in design docs. Proposed names are added when the code lands.
 - Metric names: added to the contracts when the code lands.
+
+---
+
+## 12. Repository layout
+
+Current tree. Only folders that exist today are listed.
+
+```
+opspilot-collector/
+├── cmd/
+│   └── collector/
+│       └── main.go          # Binary entry point
+├── deployer/
+│   └── Dockerfile           # Container image build
+├── internals/
+│   └── config/              # Service configuration
+├── go.mod                   # Go module definition
+└── README.md                # Design and requirements
+```
+
+| Path | Sole responsibility | Contents | Status |
+|------|---------------------|----------|--------|
+| `cmd/collector/` | Start the process: load config, wire dependencies, run the HTTP server, handle SIGTERM. Holds no business logic. | `main.go`: `package main` with an empty `main()` | Stub |
+| `deployer/` | Build the deployable image. Holds only packaging files, no Go code. | `Dockerfile` | Empty |
+| `internals/config/` | Define and load service configuration (Kafka brokers, topic names, queue size, limits, token settings). | No files | Empty folder |
+| `go.mod` | Declare the module path and Go version (`1.26.5`). | Module `github.com/srijanch0810/opspilot/opspilot-collector` | Present |
+| `README.md` | Hold the design, requirements, and this layout. | Design document | Present |
+
+**Note:** `internals/` is not the Go-standard name. Rename to `internal/` before adding more packages, so the compiler blocks imports from other modules.
