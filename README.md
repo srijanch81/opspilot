@@ -227,11 +227,12 @@ Build in layers—ship value early, harden later.
 
 ## Services
 
-Four deployable components and how they map to the requirements:
+Five deployable components and how they map to the requirements:
 
 | Component | Role | Key NFRs |
 |-----------|------|----------|
 | **`opspilot-collector`** | Receive, validate, batch, publish telemetry | Throughput, concurrency, backpressure, reliability |
+| **`opspilot-clickhouse-writer`** | Consume telemetry from Kafka, batch-insert into ClickHouse, DLQ failed inserts | Throughput, durability, fault tolerance |
 | **`opspilot-alert-engine`** | Consume telemetry, evaluate rules, dedupe by fingerprint, emit alerts (incidents are opened by the incident API) | Low latency, idempotency, scale, fault tolerance |
 | **`opspilot-incident-api`** | Incidents, users, teams, schedules, audit | Security, consistency, availability |
 | **`opspilot-investigation-agent`** | Investigate using logs, metrics, deploys; tools served over MCP | Evidence quality, bounded execution, evaluation |

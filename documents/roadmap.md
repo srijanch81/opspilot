@@ -21,7 +21,7 @@ Code order follows the data path. All four services are scaffolded in week 1.
 
 | Service | Start | Tech stack | Notes |
 |---|---|---|---|
-| `opspilot-collector` | Week 2 (first code) | Go, `net/http`, franz-go (Kafka producer and consumer), clickhouse-go v2 (ClickHouse writer), go-playground/validator (envelope), Prometheus client, Testcontainers for Go | `202` only after Kafka ack; `429` + `Retry-After` when bounded queue is full. ClickHouse writer runs as a second consumer process in this repo. 50k events/s benchmark in Week 4 (project milestone 1). |
+| `opspilot-collector` | Week 2 (first code) | Go, `net/http`, franz-go (Kafka producer and consumer), go-playground/validator (envelope), Prometheus client, Testcontainers for Go | `202` only after Kafka ack; `429` + `Retry-After` when bounded queue is full. ClickHouse writer is a separate repo (`opspilot-clickhouse-writer`). 50k events/s benchmark in Week 4 (project milestone 1). |
 | `opspilot-alert-engine` | Week 3 | Go, franz-go consumer group, in-memory sliding window per fingerprint, Prometheus client, `/healthz` | Consumes in partition order (one goroutine per partition); emits `firing`/`resolved` on state change only. Window rebuilt from Kafka on restart. Dedupes by fingerprint; never opens incidents (D9). |
 | `opspilot-incident-api` | Scaffold week 1, build week 3 | Spring Boot 3, Spring Data JPA, Flyway, PostgreSQL 16, Spring Security OAuth2 resource server (Keycloak), spring-kafka consumer on `opspilot.alerts.v1`, springdoc OpenAPI | Spring Boot mandated (D4). Idempotent on `alert_id`. Opens incidents from alerts (system of record). OAuth2/RBAC stubbed in week 3, enforced in week 4. |
 | `opspilot-investigation-agent` | Week 4 | Python 3.12, FastAPI + uvicorn (run and health endpoints), Anthropic Python SDK, httpx for bounded tool calls, Pydantic v2 for the investigation schema, pytest | Reads only through bounded tools, never raw DB (D7). Tools served by an MCP server hosted in the agent (D10). 20-call and 120 s budgets via asyncio timeouts. Default model `claude-sonnet-5-6`, to be confirmed before starting. |
@@ -71,7 +71,7 @@ The five milestones in the project plan, mapped onto this roadmap. Milestone 5 i
 
 **Done when:** a curl batch lands in ClickHouse, and invalid events come back in `results` with the correct error codes.
 
-**Decision needed this week:** where the ClickHouse writer lives. Simplest: a second consumer process in the collector repo.
+**Decided:** the ClickHouse writer is a separate service in its own repo, `opspilot-clickhouse-writer`, not a second process in the collector repo. Reason: independent deploy, scale, and failure domain.
 
 ---
 
@@ -123,7 +123,7 @@ The five milestones in the project plan, mapped onto this roadmap. Milestone 5 i
 | Risk | Mitigation |
 |------|------------|
 | The agent is the least certain part and can eat the week. | Timebox to 3 days. Cut `list_deploys` to a fixture first. |
-| Nobody owns the ClickHouse writer. | Decide in week 2. Use a second consumer process in the collector repo. |
+| Nobody owns the ClickHouse writer. | Resolved: separate repo `opspilot-clickhouse-writer`, owned like the other services. |
 | Three languages (Go, Spring Boot, Python) split the team's attention. | Keep Go to the two data-plane services, Spring Boot to the incident API only, and Python to the agent. Shared conventions: health endpoints, env config, Docker images. |
 | Local resource use: Kafka, ClickHouse, Postgres, and Keycloak together are heavy. | Give Docker at least 8 GB RAM. Use profiles to start subsets. |
 | Agent cost grows with tool-call loops. | Enforce the 20-call budget. Log tokens per investigation. |

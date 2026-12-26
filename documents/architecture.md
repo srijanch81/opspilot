@@ -31,6 +31,7 @@ flowchart LR
 | Component | Responsibility | Stack | Port | State |
 |-----------|----------------|-------|------|-------|
 | `opspilot-collector` | Receive, validate, publish telemetry; write DLQ | Go | 8080 | stateless |
+| `opspilot-clickhouse-writer` | Consume telemetry, batch-insert into ClickHouse, DLQ failed inserts | Go | 8084 (health only) | stateless; offsets in Kafka |
 | `opspilot-alert-engine` | Consume telemetry, evaluate rules, dedupe by fingerprint, emit alert transitions (never opens incidents) | Go | 8081 | window state in memory, rebuilt from Kafka on restart |
 | `opspilot-incident-api` | Incidents, alert rules, teams, on-call, audit, OAuth2, investigations API | Spring Boot | 8082 | PostgreSQL |
 | `opspilot-investigation-agent` | Run bounded investigations; serve investigation tools as an MCP server; store evidence-backed results | Python | 8083 | stateless; run state in incident API |
