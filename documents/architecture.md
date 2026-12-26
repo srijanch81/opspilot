@@ -30,8 +30,8 @@ flowchart LR
 
 | Component | Responsibility | Stack | Port | State |
 |-----------|----------------|-------|------|-------|
-| `opspilot-collector` | Receive, validate, publish telemetry; write DLQ | Java/Spring or Go (see §8) | 8080 | stateless |
-| `opspilot-alert-engine` | Consume telemetry, evaluate rules, emit alert transitions | Java/Spring or Go | 8081 | window state in memory, rebuilt from Kafka on restart |
+| `opspilot-collector` | Receive, validate, publish telemetry; write DLQ | Go | 8080 | stateless |
+| `opspilot-alert-engine` | Consume telemetry, evaluate rules, emit alert transitions | Go | 8081 | window state in memory, rebuilt from Kafka on restart |
 | `opspilot-incident-api` | Incidents, alert rules, teams, on-call, audit, OAuth2, investigations API | Spring Boot | 8082 | PostgreSQL |
 | `opspilot-investigation-agent` | Run bounded investigations, store evidence-backed results | Python | 8083 | stateless; run state in incident API |
 | Kafka | Durable queue between stages | Apache Kafka (KRaft) | 9092 | topics per [event-schema §4](event-schema.md#4-kafka-messages) |
@@ -154,7 +154,7 @@ Infra (Kafka, ClickHouse, PostgreSQL, Keycloak) → collector → alert engine �
 | D2 | ClickHouse for logs and metrics | Column store suited to high-volume time-range queries | accepted |
 | D3 | PostgreSQL for incidents | Relational integrity, transactions, audit (NFR-11) | accepted |
 | D4 | Spring Boot for incident API | Mandated by the requirements | accepted |
-| D5 | Collector and alert engine language: Java/Spring or Go | Both fit throughput goals; pick one before scaffolding | **open** |
+| D5 | Collector and alert engine language: Go | High-throughput, low-footprint services with simple concurrency for Kafka consumers and producers; keeps Spring Boot scoped to the incident API and Python to the agent | accepted |
 | D6 | Investigation agent in Python | Best LLM tooling ecosystem | accepted |
 | D7 | Investigation agent reads only through bounded tools | Prevents raw DB access and unsupported claims (NFR-08, NFR-12) | accepted |
 | D8 | Keycloak for local OIDC | Standard, runs in compose | proposed |

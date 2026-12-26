@@ -8,10 +8,25 @@ Requirement numbers refer to the Functional requirements in [README.md](../READM
 
 ## Start here
 
-1. Close decision **D5** in [architecture.md](architecture.md#8-decisions): collector and alert engine language. Recommended: Java/Spring for both, so the stack is one JVM framework plus Python for the agent.
+1. Close decision **D5** in [architecture.md](architecture.md#8-decisions): collector and alert engine are written in **Go**. Stack overall: Go (collector, alert engine), Spring Boot (incident API), Python (investigation agent). Datastores: Kafka, ClickHouse, PostgreSQL.
 2. Build the local infrastructure with Docker Compose (Kafka, ClickHouse, PostgreSQL, Keycloak).
 
 Everything else depends on these two.
+
+---
+
+## Start order and stack per service
+
+Code order follows the data path. All four services are scaffolded in week 1.
+
+| Service | Start | Tech stack | Notes |
+|---|---|---|---|
+| `opspilot-collector` | Week 2 (first code) | Go, `net/http`, franz-go (Kafka producer and consumer), clickhouse-go v2 (ClickHouse writer), go-playground/validator (envelope), Prometheus client, Testcontainers for Go | `202` only after Kafka ack; `429` + `Retry-After` when bounded queue is full. ClickHouse writer runs as a second consumer process in this repo. |
+| `opspilot-alert-engine` | Week 3 | Go, franz-go consumer group, in-memory sliding window per fingerprint, Prometheus client, `/healthz` | Consumes in partition order (one goroutine per partition); emits `firing`/`resolved` on state change only. Window rebuilt from Kafka on restart. |
+| `opspilot-incident-api` | Scaffold week 1, build week 3 | Spring Boot 3, Spring Data JPA, Flyway, PostgreSQL 16, Spring Security OAuth2 resource server (Keycloak), spring-kafka consumer on `opspilot.alerts.v1`, springdoc OpenAPI | Spring Boot mandated (D4). Idempotent on `alert_id`. OAuth2/RBAC stubbed until week 4. |
+| `opspilot-investigation-agent` | Week 4 | Python 3.12, FastAPI + uvicorn (run and health endpoints), Anthropic Python SDK, httpx for bounded tool calls, Pydantic v2 for the investigation schema, pytest | Reads only through bounded tools, never raw DB (D7). 20-call and 120 s budgets via asyncio timeouts. Default model `claude-sonnet-5-6`, to be confirmed before starting. |
+
+**Shared infra:** Kafka (KRaft), ClickHouse, PostgreSQL 16, Keycloak (D8, still proposed), all run via `docker-compose.yml`.
 
 ---
 
@@ -19,7 +34,7 @@ Everything else depends on these two.
 
 **Goal:** the local environment runs, and the data model exists.
 
-- [ ] Close D5 in `architecture.md` (status: accepted).
+- [x] Close D5 in `architecture.md` (status: accepted: Go for collector and alert engine).
 - [ ] `docker-compose.yml` at repo root: Kafka (KRaft), ClickHouse, PostgreSQL 16, Keycloak.
 - [ ] ClickHouse DDL for `logs` and `metrics` (see [architecture.md §4.1](architecture.md#41-clickhouse)).
 - [ ] Kafka topic creation script: `opspilot.telemetry.v1`, `opspilot.telemetry.dlq.v1`, `opspilot.alerts.v1`, `opspilot.rules.v1` (see [event-schema.md §4](event-schema.md#4-kafka-messages)).
@@ -94,7 +109,7 @@ Everything else depends on these two.
 |------|------------|
 | The agent is the least certain part and can eat the week. | Timebox to 3 days. Cut `list_deploys` to a fixture first. |
 | Nobody owns the ClickHouse writer. | Decide in week 2. Use a second consumer process in the collector repo. |
-| The JVM and Python stacks split the team's attention. | Keep one JVM framework across collector, alert engine, and incident API. |
+| Three languages (Go, Spring Boot, Python) split the team's attention. | Keep Go to the two data-plane services, Spring Boot to the incident API only, and Python to the agent. Shared conventions: health endpoints, env config, Docker images. |
 | Local resource use: Kafka, ClickHouse, Postgres, and Keycloak together are heavy. | Give Docker at least 8 GB RAM. Use profiles to start subsets. |
 | Agent cost grows with tool-call loops. | Enforce the 20-call budget. Log tokens per investigation. |
 
