@@ -16,13 +16,11 @@ func ConfigLoader(filePath string) error {
 		err  error
 	)
 	if data, err = os.ReadFile(filePath); err != nil {
-
 		return fmt.Errorf("error while reading config for file path %v", err)
 	}
 
 	if err = json.Unmarshal(data, &EnvConfig); err != nil {
-
 		return fmt.Errorf("error while loading struct for config %v", err)
 	}
-	return nil
+	return EnvConfig.ValidateConfig()
 }
