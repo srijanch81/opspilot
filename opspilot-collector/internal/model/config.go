@@ -22,5 +22,9 @@ func (c *Config) ValidateConfig() error {
 		return fmt.Errorf("Validation error : kafka broker needed for event publish")
 	}
 
+	if c.FlushDuration <= 0 {
+		return fmt.Errorf("Validation error : flush_duration must be > 0 (ms)")
+	}
+
 	return nil
 }

@@ -1,8 +1,9 @@
 {
 	"app_name": "opspilot_collector",
 	"app_env": "stage",
-	"server_port": 8081,
+	"server_port": 8080,
 	"kafka_brokers": [],
 	"kafka_topic": "opspilot_collector",
+	"flush_duration": 5000,
 	"app_loglevel": "DEBUG"
 }

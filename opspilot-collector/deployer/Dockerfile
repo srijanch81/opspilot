@@ -5,7 +5,7 @@ WORKDIR /app
 
 
 #INSTALL DEPENDENCIES
-RUN apk add --no-cache git ca-certificates
+RUN apk add --no-cache git ca-certificates build-base
 
 #COPY dependency for docker layer cache
 COPY go.mod go.sum ./
@@ -18,10 +18,11 @@ COPY . .
 ARG TARGETOS=linux 
 ARG TARGETARCH=amd64
 
-ENV CGO_ENABLED=0 
+ENV CGO_ENABLED=1
 
 RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
    go build \
+   -tags musl \
    -trimpath \
    -ldflags="-s -w" \
    -o /app/bin/service \

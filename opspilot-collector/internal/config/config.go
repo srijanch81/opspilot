@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -19,8 +20,10 @@ func ConfigLoader(filePath string) error {
 		return fmt.Errorf("error while reading config for file path %v", err)
 	}
 
-	if err = json.Unmarshal(data, &EnvConfig); err != nil {
-		return fmt.Errorf("error while loading struct for config %v", err)
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields() // typo'd keys fail loudly instead of being ignored
+	if err = dec.Decode(&EnvConfig); err != nil {
+		return fmt.Errorf("error while loading struct for config %w", err)
 	}
 	return EnvConfig.ValidateConfig()
 }

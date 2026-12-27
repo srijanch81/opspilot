@@ -48,8 +48,6 @@ type KafkaProducer struct {
 }
 
 func (k *KafkaProducer) Produce(message []byte) error {
-	log.Printf("INFO message %v pushed to topic %v", message, k.topic)
-
 	k.mu.RLock()
 	defer k.mu.RUnlock()
 
