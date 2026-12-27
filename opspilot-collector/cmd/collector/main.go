@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/srijanch0810/opspilot/opspilot-collector/internal/config"
 	"github.com/srijanch0810/opspilot/opspilot-collector/internal/publisher"
+	"github.com/srijanch0810/opspilot/opspilot-collector/internal/server"
 )
 
 func main() {
@@ -48,9 +50,16 @@ func run() int {
 	publisher.GlobalKafkaProducer = producer
 	log.Printf("INFO Setup initialized")
 
+	server, serverErr := server.NewServer(fmt.Sprintf(":%v", config.EnvConfig.ServerPort))
+	if serverErr != nil {
+		log.Printf("ERROR initializing app server %v", serverErr)
+		return 1
+	}
+
 	exitCode := 0
 	select {
 	case <-ctx.Done():
+		log.Printf("Shutdown server %v", server.Shutdown())
 	case err := <-fatalCh:
 		log.Printf("ERROR kafka fatal, shutting down: %v", err)
 		exitCode = 1
