@@ -3,12 +3,13 @@ package model
 import "fmt"
 
 type Config struct {
-	ServerPort   int      `json:"server_port"`
-	AppName      string   `json:"app_name"`
-	AppEnv       string   `json:"app_env"`
-	KafkaBrokers []string `json:"kafka_brokers"`
-	Topic        string   `json:"kafka_topic"`
-	LogLevel     string   `json:"app_loglevel"`
+	ServerPort    int      `json:"server_port"`
+	AppName       string   `json:"app_name"`
+	AppEnv        string   `json:"app_env"`
+	KafkaBrokers  []string `json:"kafka_brokers"`
+	Topic         string   `json:"kafka_topic"`
+	FlushDuration int      `json:"flush_duration"`
+	LogLevel      string   `json:"app_loglevel"`
 }
 
 func (c *Config) ValidateConfig() error {
