@@ -8,11 +8,16 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/srijanch0810/opspilot/opspilot-collector/internal/config"
+	"github.com/srijanch0810/opspilot/opspilot-collector/internal/metrics"
 	"github.com/srijanch0810/opspilot/opspilot-collector/internal/publisher"
 	"github.com/srijanch0810/opspilot/opspilot-collector/internal/server"
+	"github.com/srijanch0810/opspilot/opspilot-collector/internal/service"
 )
+
+const drainDelay = 5 * time.Second
 
 func main() {
 	os.Exit(run())
@@ -48,6 +53,8 @@ func run() int {
 		return 1
 	}
 	publisher.GlobalKafkaProducer = producer
+
+	metrics.Register()
 	log.Printf("INFO Setup initialized")
 
 	server, serverErr := server.NewServer(fmt.Sprintf(":%v", config.EnvConfig.ServerPort))
@@ -59,9 +66,14 @@ func run() int {
 	exitCode := 0
 	select {
 	case <-ctx.Done():
+		service.SetDraining()
+		log.Printf("INFO draining, readiness=503 for %v", drainDelay)
+		time.Sleep(drainDelay)
 		log.Printf("Shutdown server %v", server.Shutdown())
 	case err := <-fatalCh:
+		service.SetDraining()
 		log.Printf("ERROR kafka fatal, shutting down: %v", err)
+		_ = server.Shutdown()
 		exitCode = 1
 	}
 

@@ -5,6 +5,7 @@ import (
 	"log"
 	"net"
 
+	"github.com/srijanch0810/opspilot/opspilot-collector/internal/service"
 	"github.com/valyala/fasthttp"
 )
 
@@ -16,16 +17,21 @@ func setRoutes(ctx *fasthttp.RequestCtx) {
 		case "/v1/telemetary/batch":
 		case "/v1/telemetary/event":
 		default:
+			service.SendResponse(ctx, fasthttp.StatusNotFound, `{"status": "endpoint not available"}`)
 		}
 	case "GET":
 		switch string(ctx.Path()) {
 		case "/health/live":
+			service.LiveHandler(ctx)
 		case "/health/ready":
+			service.ReadyHandler(ctx)
 		case "/metrics":
+			service.MetricsHandler(ctx)
 		default:
+			service.SendResponse(ctx, fasthttp.StatusNotFound, `{"status": "endpoint not available"}`)
 		}
 	default:
-
+		service.SendResponse(ctx, fasthttp.StatusMethodNotAllowed, `{"status": "method not available"}`)
 	}
 
 }
